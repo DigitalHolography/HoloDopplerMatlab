@@ -1,50 +1,63 @@
-% Clean up previous build folder to avoid conflicts
-if isfolder('build')
+% build_app.m - compile le CLI HoloDoppler en exécutable autonome.
+root = fileparts(mfilename('fullpath'));
+buildDir = fullfile(root, 'build');
+
+% Nettoyage du dossier de build précédent
+if isfolder(buildDir)
 
     try
-        rmdir('build', 's');
+        rmdir(buildDir, 's');
         fprintf('Removed existing build directory.\n');
-    catch ME
+    catch
         warning('Could not remove build directory. Is a file open?');
     end
 
 end
 
-mkdir('build');
+mkdir(buildDir);
 
-% Prepare Paths for Compilation
-% Add all source folders to the MATLAB path so the compiler can find dependencies
-addpath('FolderManagement');
-addpath('Imaging');
-addpath('Interface');
-addpath('ReaderClasses');
-addpath('Rendering');
-addpath('Saving');
-addpath(fullfile('Saving', 'Registering'));
-addpath('Scripts');
-addpath('StandardConfigs');
-addpath('Tools');
+% Chemins : racine + tout src/ suffisent pour l'analyse de dépendances
+addpath(root, genpath(fullfile(root, 'src')));
 
-% Configure Build Options
-buildOpts = compiler.build.StandaloneApplicationOptions('holodopplercli.m');
+% Options de compilation
+entry = fullfile(root, 'holodopplercli.m');
+buildOpts = compiler.build.StandaloneApplicationOptions(entry);
 buildOpts.ExecutableName = 'holodoppler';
-buildOpts.OutputDir = 'build';
+buildOpts.OutputDir = buildDir;
 buildOpts.Verbose = 'on';
 buildOpts.TreatInputsAsNumeric = 'off';
 
-% --- SET ICON HERE ---
-if isfile('holoDopplerLogo.png')
-    buildOpts.ExecutableIcon = 'holoDopplerLogo.png';
+% Icône
+logo = fullfile(root, 'src', 'assets', 'holoDopplerLogo.png');
+
+if isfile(logo)
+    buildOpts.ExecutableIcon = logo;
 else
-    warning('Logo file not found. Executable will have default icon.');
+    warning('Logo file not found (%s). Default icon will be used.', logo);
 end
 
-% --- ADD ASSETS ---
-buildOpts.AdditionalFiles = [
-                             "version.txt", ...
-                                 "StandardConfigs\Phantom S711 37kHz retinal analysis.json", ...
-                                 "StandardConfigs\CurrentDefault.txt"
-                             ];
+% Fichiers additionnels : version + config par défaut et le JSON qu'elle désigne
+cfgDir = fullfile(root, 'src', 'configs');
+extra = [string(fullfile(root, 'version.txt')), ...
+             string(fullfile(cfgDir, 'CurrentDefault.txt'))];
 
-% Run Compilation
+defaultName = strtrim(readlines(fullfile(cfgDir, 'CurrentDefault.txt')));
+defaultJson = fullfile(cfgDir, sprintf('%s.json', defaultName(1)));
+
+if isfile(defaultJson)
+    extra(end + 1) = string(defaultJson);
+else
+    warning('Default config JSON not found: %s', defaultJson);
+end
+
+missing = extra(~isfile(extra));
+
+if ~isempty(missing)
+    error('build_app:missingAsset', 'Missing file(s): %s', strjoin(missing, ', '));
+end
+
+buildOpts.AdditionalFiles = extra;
+
+% Compilation
 results = compiler.build.standaloneApplication(buildOpts);
+disp(results);

@@ -461,7 +461,7 @@ methods (Access = private)
         % Convert a display copy; preserve the scientific image in imgs.
         [displayImage] = toImageSource(image, app);
 
-        plotTypes = {'broadening', 'harmonic_spectrum'};
+        plotTypes = {'broadening'};
 
         if app.HD.params.square && ...
                 ~ismember(app.HD.params.imageTypes{num}, plotTypes) && ...

@@ -36,10 +36,6 @@ properties
 
     % Gaussian estimates
     gaussian_w
-    sigma
-    h1
-    h2
-    harmonic_spectrum
 
     % Frequency bands
     HF_M0
@@ -74,10 +70,6 @@ methods
                        'band_ratio', 'energy_ratio'
                        'entropy', 'entropy'
                        'gaussian_w', 'gaussian_w'
-                       'sigma', 'sigma'
-                       'h1', 'h1'
-                       'h2', 'h2'
-                       'harmonic_spectrum', 'harmonic_spectrum'
                        'HF_M0', 'HF_M0'
                        'LF_M0', 'LF_M0'
                        };
@@ -105,9 +97,6 @@ methods
         obj.SH.parameters = fieldParameters;
         obj.SH.parameters.vector = [];
         obj.SH_avg.parameters = fieldParameters;
-
-        obj.harmonic_spectrum.parameters = ...
-            obj.emptyHarmonicParameters();
 
     end
 
@@ -320,46 +309,8 @@ methods
             obj.entropy.image = spectral_entropy(S, f1, f2, fs, N);
         end
 
-        % Original Gaussian width: complete spectrum.
-        needDiagnostic = obj.harmonic_spectrum.is_selected;
-
-        needGaussian = obj.anySelected( ...
-            'gaussian_w', 'sigma', 'h1', 'h2', 'harmonic_spectrum');
-
-        if needGaussian
-
-            if needDiagnostic
-                [I_FWHM, I_sigma, I_h1, I_h2, diagnostic] = ...
-                    gaussian_width(S, 0, fs / 2, fs, N, 0);
-            else
-                [I_FWHM, I_sigma, I_h1, I_h2] = ...
-                    gaussian_width(S, 0, fs / 2, fs, N, 0);
-            end
-
-            if obj.gaussian_w.is_selected
-                obj.gaussian_w.image = I_FWHM;
-            end
-
-            if obj.sigma.is_selected
-                obj.sigma.image = I_sigma;
-            end
-
-            if obj.h1.is_selected
-                obj.h1.image = I_h1;
-            end
-
-            if obj.h2.is_selected
-                obj.h2.image = I_h2;
-            end
-
-            if needDiagnostic
-                obj.setHarmonicSpectrum( ...
-                    diagnostic.fft, ...
-                    diagnostic.axis, ...
-                    diagnostic.harmonicIndices, ...
-                    diagnostic.axisLabel);
-            end
-
+        if obj.gaussian_w.is_selected
+            obj.gaussian_w.image = gaussian_width(S, fs, N);
         end
 
     end
@@ -491,31 +442,6 @@ methods (Access = private)
             obj.SH_avg.parameters = parameters;
         end
 
-    end
-
-    function setHarmonicSpectrum(obj, coefficients, axisValues, indices, label)
-        slot = obj.harmonic_spectrum;
-
-        if ~slot.is_selected
-            return
-        end
-
-        slot.image = [];
-        slot.parameters = obj.emptyHarmonicParameters();
-
-        [slot.image, slot.parameters] = renderHarmonicSpectrum( ...
-            coefficients, axisValues, indices, label);
-    end
-
-    function parameters = emptyHarmonicParameters(~)
-        parameters = struct( ...
-            'axis', [], ...
-            'axisLabel', [], ...
-            'inputAxis', [], ...
-            'inputAxisLabel', [], ...
-            'fft', [], ...
-            'harmonicIndices', [], ...
-            'harmonicCoefficients', []);
     end
 
     function [out, info] = spatialBinPower(~, in, factor)
